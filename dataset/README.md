@@ -3,15 +3,18 @@
 Official dataset source:
 https://research.unsw.edu.au/projects/unsw-nb15-dataset
 
-The actual dataset is too large to include in this project's GitHub
-repository. Dataset files are therefore excluded from here.
+This folder contains the prepared training and testing CSV files, taken
+unchanged from the official source:
 
-Download the prepared training and testing CSV files from the official
-source and place them directly inside this folder:
+- UNSW_NB15_training-set.csv (175,341 rows, about 32 MB)
+- UNSW_NB15_testing-set.csv (82,332 rows, about 15 MB)
 
-- UNSW_NB15_training-set.csv
-- UNSW_NB15_testing-set.csv
+The files are committed to the repository so the notebooks can run in
+Google Colab or Kaggle without a separate download. When a notebook does
+not find this folder locally, it reads the same files from GitHub:
+
+https://raw.githubusercontent.com/Jap-Sidhu/NetThreat/main/dataset/UNSW_NB15_training-set.csv
+https://raw.githubusercontent.com/Jap-Sidhu/NetThreat/main/dataset/UNSW_NB15_testing-set.csv
 
 Preserve the original files without modifying them. Keep the training
 and testing partitions separate.
-

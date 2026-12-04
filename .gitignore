@@ -1,0 +1,16 @@
+# macOS folder metadata
+.DS_Store
+
+# Local Python environments
+.venv/
+venv/
+env/
+
+# Python and Jupyter caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Note: the dataset CSVs in dataset/ are committed on purpose so the
+# notebooks can load them from GitHub when run in Colab or Kaggle.
