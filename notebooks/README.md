@@ -1,17 +1,9 @@
-# EDA Notebooks
+# Notebooks
 
-- Yash_EDA.ipynb: Yash's working notebook.
-- Japdeep_EDA.ipynb: Japdeep's working notebook.
+- `final/NetThreat_Final.ipynb`: final project delivery (Sections 4.1–4.5). Run instructions are in the
+  main [README](../README.md).
+- `Japdeep_EDA.ipynb`: EDA and preprocessing milestone.
+- `Yash_EDA.ipynb`: placeholder notebook from the earlier two-person team.
 
-Each member should commit their own contributions using their own account.
-
-Combine the reviewed work into a final NetThreat_EDA.ipynb notebook when
-the analysis is complete. Preserve the individual working notebooks and
-their contribution history.
-
-The final notebook must run from beginning to end and retain its outputs.
-
-Dataset location and download instructions are documented in:
-../dataset/README.md
-
-Check the notebook's working directory before using relative data paths.
+All notebooks are committed with their outputs. The dataset is described in
+[../dataset/README.md](../dataset/README.md).
