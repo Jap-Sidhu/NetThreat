@@ -1,0 +1,187 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.75in]{geometry}
+\usepackage{fontspec}
+% Calibri ships with Microsoft Word on macOS; this matches the Word version of the report.
+\setmainfont{Calibri}[
+  Path = /Applications/Microsoft Word.app/Contents/Resources/DFonts/,
+  Extension = .ttf, UprightFont = *, BoldFont = *b, ItalicFont = *i, BoldItalicFont = *z]
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=footnotesize,skip=2pt]{caption}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\urlstyle{same}
+
+\linespread{1.0}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\titleformat*{\section}{\large\bfseries}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\setlength{\intextsep}{4pt}
+\pagestyle{plain}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2.8in}
+{\fontsize{24}{29}\selectfont\bfseries NetThreat\par}
+\vspace{10pt}
+{\fontsize{18}{22}\selectfont Vortex\par}
+\vspace{14pt}
+\rule{2.5in}{0.4pt}\par
+\vspace{14pt}
+{\fontsize{14}{17}\selectfont Japdeep Sidhu\par}
+\vspace{8pt}
+{\fontsize{12}{15}\selectfont CMPT 459 Data Mining, Fall 2026\par}
+\vspace{3pt}
+{\fontsize{12}{15}\selectfont Final Project Report\par}
+\end{titlepage}
+
+\setcounter{page}{1}
+I use the official UNSW-NB15 partitions [1]: 175,341 training rows (68.1\% attacks) and 82,332 test rows (55.1\% attacks), each with 42 predictors (39 numerical, 3 categorical). The target is \texttt{label} (normal or attack); \texttt{attack\_cat} is used only to interpret results. All fitting and model selection use the training partition. The project started as a two-person team, but I completed the final delivery alone, so each section applies one method.
+
+
+\section*{4.1 Cluster analysis (K-Means)}
+
+Categorical predictors were one-hot encoded and numerical predictors were log1p transformed and standardized [3] because all are non-negative and most have long tails. PCA [5] was used to reduce the 194 features to 9 components (91.8\% of the variance). K-Means was run for all 175,341 rows with k varying from 2 to 15. The optimal number of clusters was found by computing the silhouette score on a 15,000-row sample because the complexity of silhouette is quadratic in the number of rows. The fitting took 0.5 seconds.
+
+
+\begin{table}[H]
+\centering\footnotesize
+\caption*{\textit{Table 1. K-Means evaluation at selected k. All three internal metrics are best at k = 10.}}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{k} & \textbf{2} & \textbf{5} & \textbf{8} & \textbf{10} & \textbf{12} & \textbf{15} \\ \midrule
+Silhouette (higher is better) & 0.480 & 0.461 & 0.560 & \textbf{0.590} & 0.574 & 0.476 \\
+Calinski-Harabasz (higher) & 163,254 & 108,787 & 144,077 & \textbf{163,429} & 156,809 & 149,127 \\
+Davies-Bouldin (lower) & 0.929 & 0.936 & 0.645 & \textbf{0.644} & 0.777 & 0.892 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+When compared to the ground truth, the clusters match better attack type (ARI 0.364, NMI 0.405) than the binary label (ARI 0.165, NMI 0.250). Several clusters are almost pure: cluster 3 (23\% of the data) consists of 98\% attacks, mostly Generic; cluster 0 consists of 93\% attacks, mostly Exploits; clusters 2 and 4 consist of 98 to 100\% of normal data. The Fuzzers and Exploits have strong overlap (Figure 1, right). The t-SNE projection of 5,000 rows reveals the same clusters.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=5.4in]{../figures/final/4_1_kmeans_pca.png}
+\caption*{\textit{Figure 1. K-Means clusters (left) and true attack category (right) on the first two principal components.}}
+\end{figure}
+
+K-Means is appropriate for this problem since post log transformation and PCA, the data points are forming tight clusters. K-Means will force each data point to fall into a cluster and makes the assumption that the cluster shapes are roughly spherical, so the elongated strips in figure 1 will be divided among adjacent clusters. DBSCAN would have been more appropriate for those kinds of shapes, but it is expensive for 175k records.
+
+
+\section*{4.2 Outlier detection (Isolation Forest)}
+
+Isolation Forest (200 trees) was fit on the same 9-component representation in 1.4 s. For contamination=\textquotedbl{}auto\textquotedbl{} it would mark 11.3\% of the rows, far too many to be considered outliers, so I fixed the contamination share at 2\% (3,507 rows).
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=5.0in]{../figures/final/4_2_isoforest_outliers.png}
+\caption*{\textit{Figure 2. Isolation Forest outliers (red) on the first two principal components and on sinpkt vs. sload.}}
+\end{figure}
+
+Most of the outliers are regular traffic: 86.6\%, compared to 30.8\% of inliers. 2,638 of them reside in K-Means cluster 4, an exclusively normal cluster where 95.5\% of the rows are marked as outliers. They have is\_sm\_ips\_ports = 1 (same source and destination IP and port), sttl = 0, exceptionally long inter-packet times (median sinpkt 60,000 vs. 0.23) and no load at all. The rows match each other and seem to represent one kind of unusual but valid traffic connection. Another 775 outliers are in K-Means cluster 5, which is mostly made up of Exploits. I trained a default Random Forest classifier with and without the outliers and evaluated them on the test split: removing the outliers raised F1 score from 0.8916 to 0.8928 and ROC-AUC from 0.9785 to 0.9789. The improvement is not significant and the rows actually represent real traffic, so I retained them.
+
+
+\section*{4.3 Feature selection (mutual information)}
+
+First, I ranked the 42 predictors using mutual information (MI) [4] with label. For deciding the number of predictors to use, I split the training partition 80/20 (stratified by attack\_cat), recalculated MI on the 80\% split and trained a Random Forest classifier on the top k predictors. The smallest k within 0.005 of the all-predictors validation F1 score (0.9696) is k = 30 (F1 0.9680); at k = 25, F1 becomes 0.9621.
+
+
+The 5 highest-ranked predictors by MI score are sbytes, sttl, dbytes, rate and dttl. The RF classifier's feature importance ranking is similar to that, except that RF is much more dependent on TTL predictors: sttl and ct\_state\_ttl make up 18\% and 16\% of RF importance measure, respectively – much more than any byte predictor. The 12 dropped predictors are stcpb, dtcpb, swin, dwin, trans\_depth, response\_body\_len, ct\_srv\_src, is\_ftp\_login, ct\_ftp\_cmd, ct\_flw\_http\_mthd, service and is\_sm\_ips\_ports; half of them are 0 for almost any row.
+
+
+\begin{table}[H]
+\centering\footnotesize
+\caption*{\textit{Table 2. Random Forest with and without selection. CV is 5-fold, with MI recomputed inside each fold.}}
+\begin{tabular}{lcccccc}
+\toprule
+ & \textbf{CV F1} & \textbf{CV ROC-AUC} & \textbf{Test accuracy} & \textbf{Test F1} & \textbf{Test ROC-AUC} & \textbf{Test fit time} \\ \midrule
+All 42 predictors & 0.9705 ± 0.0006 & 0.9937 & 0.8707 & 0.8937 & 0.9779 & 3.3 s \\
+Top 30 by MI & 0.9693 ± 0.0003 & 0.9931 & 0.8712 & 0.8940 & 0.9792 & 15.2 s (with MI) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dropping 29\% of predictors did not change accuracy in any significant way , CV became somewhat lower while test set accuracy was somewhat higher. Calculating MI on 175k rows takes an additional 12 seconds, thus the whole algorithm runs much slower to train (15.2 s vs. 3.3 s) but prediction time is not affected (0.13 to \ 0.14 s). What selection buys here is a smaller model that is easier to explain.
+
+
+\section*{4.4 Classification (Random Forest)}
+
+The classification algorithm used is a Random Forest with 100 trees and unlimited depth, trained on the 30 selected features. Rather than splitting the dataset 80/20, I opted for the official train/test split of 68\%/32\% since it's a standard benchmark and the test set has a different distribution of attacks. To ensure consistency, I performed 5-fold stratified cross-validation on the training set.
+
+
+\begin{table}[H]
+\centering\footnotesize
+\caption*{\textit{Table 3. Random Forest results, attack as the positive class, threshold 0.5.}}
+\begin{tabular}{lccccc}
+\toprule
+ & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} \\ \midrule
+5-fold CV (mean ± std) & 0.9578 ± 0.0005 & 0.9608 ± 0.0010 & 0.9779 ± 0.0007 & 0.9693 ± 0.0003 & 0.9930 ± 0.0002 \\
+Official test partition & 0.8712 & 0.8171 & 0.9869 & 0.8940 & 0.9792 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=3.9in]{../figures/final/4_4_confusion_matrix.png}\hspace{1.5em}\includegraphics[width=1.8in]{../figures/final/4_4_roc_curves.png}
+\caption*{\textit{Figure 3. Confusion matrix (left) and ROC curves (right) on the official test partition.}}
+\end{figure}
+
+The metrics vary by no more than 0.001 across folds, showing the classifier is stable on the training data. The drop in performance on the test set is mostly due to false positives: 10,015 out of 37,000 normal connections (27.1\%) were wrongly classified as attacks, while only 593 out of 45,332 attacks (1.3\%) were missed. The detection rate stays at 99\% or higher for all attack types except Fuzzers, which scored 91.2\%. This lower rate may be because Fuzzers share some characteristics with normal connections when clustered. Still, the test ROC-AUC is 0.979, which shows good overall ranking, but the 0.5 threshold set from 68\% of attacks during training is too low for the 55\% attack share in the test set.
+
+
+\section*{4.5 Hyperparameter tuning}
+
+The Random Forest was tuned using scikit-learn's RandomizedSearchCV with 10 random combinations of parameters, assessed using the 3-fold stratified CV F1 score on a sample stratified by attack\_cat with 50,000 rows, which made it computationally efficient to execute in Colab. The best combination resulted in an average F1 score of 0.9635.
+
+
+\begin{table}[H]
+\centering\footnotesize
+\caption*{\textit{Table 4. Search space and best values.}}
+\begin{tabular}{lcccccc}
+\toprule
+ & \textbf{n\_estimators} & \textbf{max\_depth} & \textbf{min\_samples\_split} & \textbf{min\_samples\_leaf} & \textbf{max\_features} & \textbf{class\_weight} \\ \midrule
+Searched & 100, 200, 300 & None, 10, 20, 30 & 2, 5, 10 & 1, 2, 4 & sqrt, log2, 0.5 & None, balanced \\
+Default & 100 & None & 2 & 1 & sqrt & None \\
+Best & 300 & 30 & 2 & 2 & log2 & None \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption*{\textit{Table 5. Default vs. tuned Random Forest, both trained on the full training partition.}}
+\begin{tabular}{lcccccc}
+\toprule
+ & \textbf{CV default} & \textbf{CV tuned} & \textbf{CV change} & \textbf{Test default} & \textbf{Test tuned} & \textbf{Test change} \\ \midrule
+Accuracy & 0.9578 & 0.9579 & +0.0001 & 0.8712 & 0.8705 & -0.0007 \\
+Precision & 0.9608 & 0.9591 & -0.0017 & 0.8171 & 0.8158 & -0.0013 \\
+Recall & 0.9779 & 0.9799 & +0.0020 & 0.9869 & 0.9878 & +0.0009 \\
+F1 & 0.9693 & 0.9694 & +0.0001 & 0.8940 & 0.8936 & -0.0004 \\
+ROC-AUC & 0.9930 & 0.9935 & +0.0004 & 0.9792 & 0.9827 & +0.0036 \\
+Fit time (s) & 2.5 & 6.3 & +3.8 & 3.4 & 8.1 & +4.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tuning didn't have much effect. No differences greater than 0.001 are seen for F1 and accuracy, the tuned classifier detects 42 more attacks, makes 96 more false alarms, and takes 2.5 times as long to train because it has 3 times more trees. Test data of ROC-AUC improved from 0.9792 to 0.9827, meaning that the tuned classifier is better at ordering connections. Ten different combinations had F1 between 0.9595 and 0.9635, and those with class\_weight=\textquotedbl{}balanced\textquotedbl{} resulted in the worst scores, meaning that the untuned forest is almost at the maximum possible performance of this model type with this particular dataset. Further error comes from a discrepancy between training and test datasets, which can't be fixed using hyperparameters. Next, I would try tuning the threshold or finding more similar data.
+
+
+\newpage
+\section*{References}
+\begin{list}{}{\leftmargin=0.25in \itemindent=-0.25in \itemsep=4pt}
+\item[] [1] UNSW Research. The UNSW-NB15 Dataset. \url{https://research.unsw.edu.au/projects/unsw-nb15-dataset}.
+\item[] [2] pandas documentation. DataFrame.corr. \url{https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.corr.html}.
+\item[] [3] scikit-learn documentation. Preprocessing data and imputation of missing values. \url{https://scikit-learn.org/stable/modules/preprocessing.html}; \url{https://scikit-learn.org/stable/modules/impute.html}.
+\item[] [4] scikit-learn documentation. mutual\_info\_classif. \url{https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.mutual_info_classif.html}.
+\item[] [5] scikit-learn documentation. PCA. \url{https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html}.
+\end{list}
+
+\end{document}
