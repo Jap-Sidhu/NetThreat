@@ -86,4 +86,5 @@ https://research.unsw.edu.au/projects/unsw-nb15-dataset. See [`dataset/README.md
 
 The project was moved from an earlier repository (first commit, "Transfered from old repo"); the
 earlier commit history is not included here. The project was started by a two-person team; the final
-delivery was completed by Japdeep Sidhu alone.
+delivery was completed by Japdeep Sidhu alone. There were also earlier notebooks, but they had been
+written jointly, so I decided to start again from scratch in a single notebook for the final version.
