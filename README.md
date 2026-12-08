@@ -37,8 +37,8 @@ fitting and cross-validation and `UNSW_NB15_testing-set.csv` (82,332 rows) only 
 ## How to run
 
 The notebook runs top to bottom with **Run all**; no settings need to be changed. All random steps use a
-fixed seed (`RANDOM_SEED = 459`), so results are reproducible. A full run takes about **15 minutes**
-(most of it is the random search in Section 4.5).
+fixed seed (`RANDOM_SEED = 459`), so results are reproducible. A full run takes about **6 minutes** on an
+8-core laptop and about **15–25 minutes** on the free Colab tier (2 CPU cores).
 
 **Data loading.** If the notebook finds the repository's `dataset/` folder (when run inside a clone of
 this repository), it reads the CSV files from there. Otherwise, as in Colab or Kaggle, it reads the same
