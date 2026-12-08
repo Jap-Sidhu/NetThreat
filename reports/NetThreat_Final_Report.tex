@@ -46,7 +46,7 @@ I use the official UNSW-NB15 partitions [1]: 175,341 training rows (68.1\% attac
 
 \section*{4.1 Cluster analysis (K-Means)}
 
-Categorical predictors were one-hot encoded and numerical predictors were log1p transformed and standardized [3] because all are non-negative and most have long tails. PCA [5] was used to reduce the 194 features to 9 components (91.8\% of the variance). K-Means was run for all 175,341 rows with k varying from 2 to 15. The optimal number of clusters was found by computing the silhouette score on a 15,000-row sample because the complexity of silhouette is quadratic in the number of rows. The fitting took 0.5 seconds.
+Categorical predictors were one-hot encoded and numerical predictors were log1p transformed and standardized [2] because all are non-negative and most have long tails. PCA [4] was used to reduce the 194 features to 9 components (91.8\% of the variance). K-Means was run for all 175,341 rows with k varying from 2 to 15. The optimal number of clusters was found by computing the silhouette score on a 15,000-row sample because the complexity of silhouette is quadratic in the number of rows. The fitting took 0.5 seconds.
 
 
 \begin{table}[H]
@@ -90,7 +90,7 @@ Most of the outliers are regular traffic: 86.6\%, compared to 30.8\% of inliers.
 
 \section*{4.3 Feature selection (mutual information)}
 
-First, I ranked the 42 predictors using mutual information (MI) [4] with label. For deciding the number of predictors to use, I split the training partition 80/20 (stratified by attack\_cat), recalculated MI on the 80\% split and trained a Random Forest classifier on the top k predictors. The smallest k within 0.005 of the all-predictors validation F1 score (0.9696) is k = 30 (F1 0.9680); at k = 25, F1 becomes 0.9621.
+First, I ranked the 42 predictors using mutual information (MI) [3] with label. For deciding the number of predictors to use, I split the training partition 80/20 (stratified by attack\_cat), recalculated MI on the 80\% split and trained a Random Forest classifier on the top k predictors. The smallest k within 0.005 of the all-predictors validation F1 score (0.9696) is k = 30 (F1 0.9680); at k = 25, F1 becomes 0.9621.
 
 
 The 5 highest-ranked predictors by MI score are sbytes, sttl, dbytes, rate and dttl. The RF classifier's feature importance ranking is similar to that, except that RF is much more dependent on TTL predictors: sttl and ct\_state\_ttl make up 18\% and 16\% of RF importance measure, respectively – much more than any byte predictor. The 12 dropped predictors are stcpb, dtcpb, swin, dwin, trans\_depth, response\_body\_len, ct\_srv\_src, is\_ftp\_login, ct\_ftp\_cmd, ct\_flw\_http\_mthd, service and is\_sm\_ips\_ports; half of them are 0 for almost any row.
@@ -178,10 +178,9 @@ Tuning didn't have much effect. No differences greater than 0.001 are seen for F
 \section*{References}
 \begin{list}{}{\leftmargin=0.25in \itemindent=-0.25in \itemsep=4pt}
 \item[] [1] UNSW Research. The UNSW-NB15 Dataset. \url{https://research.unsw.edu.au/projects/unsw-nb15-dataset}.
-\item[] [2] pandas documentation. DataFrame.corr. \url{https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.corr.html}.
-\item[] [3] scikit-learn documentation. Preprocessing data and imputation of missing values. \url{https://scikit-learn.org/stable/modules/preprocessing.html}; \url{https://scikit-learn.org/stable/modules/impute.html}.
-\item[] [4] scikit-learn documentation. mutual\_info\_classif. \url{https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.mutual_info_classif.html}.
-\item[] [5] scikit-learn documentation. PCA. \url{https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html}.
+\item[] [2] scikit-learn documentation. Preprocessing data and imputation of missing values. \url{https://scikit-learn.org/stable/modules/preprocessing.html}; \url{https://scikit-learn.org/stable/modules/impute.html}.
+\item[] [3] scikit-learn documentation. mutual\_info\_classif. \url{https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.mutual_info_classif.html}.
+\item[] [4] scikit-learn documentation. PCA. \url{https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html}.
 \end{list}
 
 \end{document}
