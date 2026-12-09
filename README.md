@@ -1,6 +1,6 @@
 # NetThreat
 
-**Linking network anomalies to cyberattacks.** CMPT 459 Data Mining, Fall 2026, final project.
+**Linking network anomalies to cyberattacks.** CMPT 455 Data Mining, Fall 2026, final project.
 Author: Japdeep Sidhu.
 
 The project applies clustering, outlier detection, feature selection, classification and hyperparameter
